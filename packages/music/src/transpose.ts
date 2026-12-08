@@ -19,8 +19,10 @@ export function transposeChord(token:string, semitones:number, spelling:Spelling
     return result.diagnostic ? {token,diagnostic:warning('unknown-chord',`Cannot transpose chord: ${token}`)} : {token:`(${result.token})`};
   }
   if (/^(?:N\.?C\.?|x)$/i.test(token)) return {token};
-  const match=token.match(/^([A-G](?:#|b)?)([^/]*)(?:\/([A-G](?:#|b)?))?$/);
-  if (!match || pitches[match[1]] === undefined || (match[3] && pitches[match[3]] === undefined) || !/^(?:(?:maj|min|dim|aug|sus|add|omit|no|m|M|°|ø)|[0-9+#b()\-])*$/.test(match[2]) || !Number.isInteger(semitones)) return {token,diagnostic:warning('unknown-chord',`Cannot transpose chord: ${token}`)};
+  const found=token.match(/^([A-G](?:#|b)?)(.*?)(?:\/([A-Ga-g](?:#|b)?))?$/);
+  // A lowercase slash bass (C/g) is written in uppercase after transposition.
+  const match=found && found[3] ? [found[0],found[1],found[2],found[3][0].toUpperCase()+found[3].slice(1)] : found;
+  if (!match || pitches[match[1]] === undefined || (match[3] && pitches[match[3]] === undefined) || !/^(?:(?:6\/9|Maj|maj|min|dim|aug|sus|add|omit|no|m|M|°|ø|o|Δ)|[0-9+#b()\-])*$/.test(match[2]) || !Number.isInteger(semitones)) return {token,diagnostic:warning('unknown-chord',`Cannot transpose chord: ${token}`)};
   const useFlat=spelling === 'flats' || (spelling === 'auto' && (key ? prefersFlats(key) : match[1].includes('b')));
   return {token:shift(match[1],semitones,useFlat)+match[2]+(match[3] ? '/'+shift(match[3],semitones,useFlat) : '')};
 }
