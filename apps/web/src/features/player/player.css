@@ -12,7 +12,7 @@ body {margin:0}
 .player-tools-toggle,.player-close {display:none}
 .player--focus .player-layout {min-height:100vh;grid-template-columns:minmax(0,1fr)}
 .player--focus .player-header a {display:none}
-@media (min-width:700px) {.player--focus .player-tools {display:none}}
+@media (min-width:700px) {.player--focus .player-tools,.player--focus .player-video-toggle {display:none}}
 @media (max-width:699px) {
  .player-layout {display:block}
  .player-tools-toggle,.player-close {display:block}
@@ -105,5 +105,26 @@ body {margin:0}
 .chord-only {display:flex;flex-wrap:wrap;gap:.15em .55em;margin:.12em 0}
 .repeat-cue {color:#294d76;font:italic 600 .8em/1.35 system-ui,sans-serif;margin:.35em 0}
 .player-header .player-view-toggle {padding:.3rem .65rem;background:#2c5449;border-color:#75958a;color:#fffaf0;font-size:.85rem}
-.player-header .player-view-toggle[aria-pressed="true"] {background:#f4e7cd;color:#4e3513;border-color:#f4e7cd}
+.player-header .player-view-toggle:hover {background:#406c5f}
+.player-header .player-view-toggle[aria-pressed="true"],.player-header .player-view-toggle[aria-expanded="true"] {background:#f4e7cd;color:#4e3513;border-color:#f4e7cd}
 .lead-sheet-status {margin:0 0 .7rem;padding:.45rem .65rem;border-left:3px solid #ae7c33;background:#f4e7cd;color:#674718;font-size:.82rem}
+/* The video sits at the top of the song controls, which stay in view while the chart scrolls. */
+.tool-group--video {display:flex;flex-direction:column;gap:.55rem}
+.tool-group--video h3 {margin:0}
+.play-along {display:flex;flex-direction:column;gap:.5rem;font-size:.82rem}
+.play-along p {margin:0}
+.play-along-video,.play-along-controls {display:flex;flex-direction:column;gap:.45rem;min-width:0}
+.play-along-frame {width:100%;aspect-ratio:16/9;background:#1b2621;border-radius:6px;overflow:hidden}
+.play-along-frame iframe {display:block;width:100%;height:100%;border:0}
+.play-along-row {display:flex;flex-wrap:wrap;align-items:center;gap:.3rem}
+.play-along-row > span:first-child {flex-basis:100%;font-size:.73rem;font-weight:600;color:#536455}
+.play-along-row [role=status] {flex-basis:100%}
+.player .play-along-row button {flex:1 1 0;padding:.3rem .35rem;font-size:.8rem}
+.play-along button[aria-pressed="true"] {background:#285b48;color:#fff;border-color:#285b48}
+.play-along [aria-disabled="true"] {opacity:.45;cursor:default}
+/* Link editing is secondary to playback, so it is set apart and quieter. */
+.play-along-actions {margin-top:.2rem;padding-top:.5rem;border-top:1px solid var(--line)}
+.player .play-along-actions button {flex:0 0 auto;border-color:transparent;background:transparent;text-decoration:underline;padding:.2rem .3rem}
+.play-along-link {display:flex;flex-direction:column;gap:.35rem}
+.player-tools .play-along-link label {margin:0;font-size:.73rem;font-weight:600}
+

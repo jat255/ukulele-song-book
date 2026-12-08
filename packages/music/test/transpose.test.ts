@@ -1,6 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {parseSource} from '../src/parser.js';
 import {derivePerformance,serializePerformanceArrangement,transposeChord} from '../src/transpose.js';
+import {chordQualities} from '../src/diagrams.js';
 
 describe('performance transposition', () => {
   it('transposes grid chords and saves them while retaining bar and repeat symbols', () => {
@@ -13,6 +14,13 @@ describe('performance transposition', () => {
     expect(transposeChord('D/F#',2,'sharps').token).toBe('E/G#');
     expect(transposeChord('Bbmaj7/D',2,'flats').token).toBe('Cmaj7/E');
     expect(transposeChord('F#m7b5',-1,'sharps').token).toBe('Fm7b5');
+    expect(transposeChord('C#dim7',1,'sharps').token).toBe('Ddim7');
+    expect(transposeChord('Go7',2,'sharps').token).toBe('Ao7');
+    expect(transposeChord('CΔ7',2,'sharps').token).toBe('DΔ7');
+    expect(transposeChord('C6/9',2,'sharps').token).toBe('D6/9');
+    expect(transposeChord('C6/9/E',2,'sharps').token).toBe('D6/9/F#');
+    expect(transposeChord('CMaj7',2,'sharps').token).toBe('DMaj7');
+    expect(transposeChord('C/g',2,'sharps').token).toBe('D/A');
     expect(transposeChord('N.C.',5,'auto').token).toBe('N.C.');
     expect(transposeChord('not-a-chord',2,'auto').diagnostic?.severity).toBe('warning');
   });
@@ -71,4 +79,14 @@ it('transposes optional parenthesized chords and preserves parentheses', () => {
   const result=serializePerformanceArrangement(parseSource('a[(F#)]word'),{semitones:2,spelling:'sharps',capo:0,tuning:'high-g'});
   expect(result.source).toBe('a[(G#)]word');
   expect(transposeChord('(bogus)', 2, 'sharps').diagnostic?.code).toBe('unknown-chord');
+});
+
+describe('chord spellings shared with diagrams', () => {
+  it('transposes every quality spelling that has a diagram', () => {
+    for (const quality of chordQualities) {
+      const result=transposeChord('C'+quality,2,'sharps');
+      expect(result.diagnostic, quality).toBeUndefined();
+      expect(result.token, quality).toBe('D'+quality);
+    }
+  });
 });

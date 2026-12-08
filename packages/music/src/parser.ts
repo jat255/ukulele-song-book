@@ -52,6 +52,8 @@ export function parseSource(source: string): MusicDocument {
       if (name==='comment') doc.blocks.push({kind:'comment',text:value,span:{start,end}});
       else if (name==='define') { const chord=value.split(/\s+/)[0]; doc.definitions.push({name:chord,value,span:{start,end}}); doc.diagnostics.push({code:'unvalidated-definition',severity:'warning',message:'Chord definition retained without shape validation',line:i+1}); doc.blocks.push({kind:'directive',name,value,span:{start,end}}); }
       else if (directives.has(name)) { if (metadata.has(name)) (doc.metadata[name] ??= []).push(value); doc.blocks.push({kind:'directive',name,value,span:{start,end}}); }
+      // ChordPro reserves the x_ prefix for application-specific directives, which other processors ignore.
+      else if (name.startsWith('x_')) { (doc.metadata[name] ??= []).push(value); doc.blocks.push({kind:'directive',name,value,span:{start,end}}); }
       else { doc.blocks.push({kind:'unsupported',text:content,span:{start,end}}); doc.diagnostics.push({code:'unsupported-directive',severity:'warning',message:`Unsupported directive: ${name}`,line:i+1}); }
       continue;
     }
