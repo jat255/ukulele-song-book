@@ -46,6 +46,14 @@ video_song = app.state.store.create_arrangement(
     None, "{title: Video Test}\n[C]Play along\n", [], None
 )
 Path("/private/tmp/songbook-auth-e2e-video-id").write_text(video_song.id)
+for name, source in {
+    "video-editor": "{title: Editor Video Test}\n[C]Play along\n",
+    "video-failure": "{title: Failure Video Test}\n[C]Play along\n",
+    "video-linked": "{title: Linked Video Test}\n{x_youtube: https://www.youtube.com/watch?v=dQw4w9WgXcQ}\n[C]Play along\n",
+    "video-plain": "{title: Plain Video Test}\n[C]Play along\n",
+}.items():
+    seeded = app.state.store.create_arrangement(None, source, [], None)
+    Path(f"/private/tmp/songbook-auth-e2e-{name}-id").write_text(seeded.id)
 for index in range(5):
     layout_song = app.state.store.create_arrangement(
         None,

@@ -11,6 +11,8 @@ copies for playing away from a connection.
   find recently played songs.
 - Play ChordPro arrangements with chord diagrams, transposition, capo settings,
   adjustable text and columns, and automatic scrolling.
+- Play along with a song's YouTube video next to the chart, with skip, slower
+  playback, and looping. Add or change the link from the player or the editor.
 - Organize songs into setlists and prepare songs or setlists for printing.
 - Import PDFs as reviewable drafts with Codex, and keep the original files
   alongside accepted arrangements.

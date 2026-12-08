@@ -12,7 +12,7 @@ body {margin:0}
 .player-tools-toggle,.player-close {display:none}
 .player--focus .player-layout {min-height:100vh;grid-template-columns:minmax(0,1fr)}
 .player--focus .player-header a {display:none}
-@media (min-width:700px) {.player--focus .player-tools {display:none}}
+@media (min-width:700px) {.player--focus .player-tools,.player--focus .player-video-toggle {display:none}}
 @media (max-width:699px) {
  .player-layout {display:block}
  .player-tools-toggle,.player-close {display:block}
@@ -121,6 +121,10 @@ body {margin:0}
 .play-along-row [role=status] {flex-basis:100%}
 .player .play-along-row button {flex:1 1 0;padding:.3rem .35rem;font-size:.8rem}
 .play-along button[aria-pressed="true"] {background:#285b48;color:#fff;border-color:#285b48}
+.play-along [aria-disabled="true"] {opacity:.45;cursor:default}
+/* Link editing is secondary to playback, so it is set apart and quieter. */
+.play-along-actions {margin-top:.2rem;padding-top:.5rem;border-top:1px solid var(--line)}
+.player .play-along-actions button {flex:0 0 auto;border-color:transparent;background:transparent;text-decoration:underline;padding:.2rem .3rem}
 .play-along-link {display:flex;flex-direction:column;gap:.35rem}
 .player-tools .play-along-link label {margin:0;font-size:.73rem;font-weight:600}
 
