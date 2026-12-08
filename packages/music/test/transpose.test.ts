@@ -1,6 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {parseSource} from '../src/parser.js';
 import {derivePerformance,serializePerformanceArrangement,transposeChord} from '../src/transpose.js';
+import {chordQualities} from '../src/diagrams.js';
 
 describe('performance transposition', () => {
   it('transposes grid chords and saves them while retaining bar and repeat symbols', () => {
@@ -78,4 +79,14 @@ it('transposes optional parenthesized chords and preserves parentheses', () => {
   const result=serializePerformanceArrangement(parseSource('a[(F#)]word'),{semitones:2,spelling:'sharps',capo:0,tuning:'high-g'});
   expect(result.source).toBe('a[(G#)]word');
   expect(transposeChord('(bogus)', 2, 'sharps').diagnostic?.code).toBe('unknown-chord');
+});
+
+describe('chord spellings shared with diagrams', () => {
+  it('transposes every quality spelling that has a diagram', () => {
+    for (const quality of chordQualities) {
+      const result=transposeChord('C'+quality,2,'sharps');
+      expect(result.diagnostic, quality).toBeUndefined();
+      expect(result.token, quality).toBe('D'+quality);
+    }
+  });
 });

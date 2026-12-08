@@ -38,6 +38,9 @@ function required(chord:string):{classes:Set<number>;bass:number|null}|null {
   if(bass!==null)classes.add(bass);
   return {classes,bass};
 }
+/** Chord quality spellings that diagrams recognise, such as 'm7' or 'dim7'. */
+export const chordQualities=Object.keys(qualities);
+
 /** True for markers that mean "play nothing here", which have no diagram. */
 export function isNoChord(chord:string):boolean { return /^(?:N\.?C\.?|x)$/i.test(chord.trim()); }
 
@@ -52,6 +55,7 @@ export function resolveDiagram(chord:string, tuning:'high-g'|'low-g', definition
   // In high-G (re-entrant) tuning the C string is the lowest, so a slash bass only has to be in the chord.
   // In low-G tuning the slash bass must be the lowest note.
   const bassLowest=tuning === 'low-g' && expected.bass !== null;
+  const key=tuning+':'+chord;
   const definition=definitions.find(item => item.name === chord);
   let frets:number[]|undefined, fingers:number[]|null=null;
   if (definition) {
@@ -66,7 +70,9 @@ export function resolveDiagram(chord:string, tuning:'high-g'|'low-g', definition
       if (values.length !== 4 || values.some(value => !/^[0-4]$/.test(value))) return {status:'unknown',reason:'Invalid fingering'};
       fingers=values.map(Number);
     }
-  } else frets=shapes[chord] ?? generated.get(tuning+':'+chord);
+  } else frets=shapes[chord] ?? generated.get(key);
+  // Four strings cannot sound more than four pitch classes.
+  if (!frets && expected.classes.size > 4) return {status:'unknown',reason:'No validated voicing is available'};
   if (!frets) {
     const open=tuning==='high-g' ? [67,60,64,69] : [55,60,64,69];
     let best=Infinity;
@@ -80,7 +86,7 @@ export function resolveDiagram(chord:string, tuning:'high-g'|'low-g', definition
     }
   }
   if (!frets) return {status:'unknown',reason:'No validated voicing is available'};
-  if(!definition)generated.set(tuning+':'+chord,frets);
+  if(!definition)generated.set(key,frets);
   const open=tuning==='high-g' ? [67,60,64,69] : [55,60,64,69];
   const pitches=frets.map((fret,index) => open[index]+fret);
   const actual=new Set(pitches.map(pitch=>pitch%12));

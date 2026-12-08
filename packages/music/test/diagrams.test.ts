@@ -115,3 +115,27 @@ describe('slash chords', () => {
     for (const chord of ['Am/B','D5/B','Am/G','C/B','G/F#']) expect(resolveDiagram(chord,'high-g',[]).status, chord).toBe('known');
   });
 });
+
+describe('chord quality aliases', () => {
+  const aliases: Record<string,string> = {
+    M:'', maj:'', Maj:'', min:'m', '-':'m', min7:'m7', '-7':'m7', Maj7:'maj7', M7:'maj7', ma7:'maj7', 'Δ':'maj7', 'Δ7':'maj7',
+    mmaj7:'mMaj7', mM7:'mMaj7', 'm(maj7)':'mMaj7', minmaj7:'mMaj7', '°':'dim', o:'dim', '°7':'dim7', o7:'dim7',
+    'm7(b5)':'m7b5', min7b5:'m7b5', 'ø':'m7b5', 'ø7':'m7b5', '+':'aug', '+7':'aug7', '7#5':'aug7', '7+5':'aug7', '7(#5)':'aug7',
+    sus:'sus4', '7sus':'7sus4', maj6:'6', '69':'6/9', Maj9:'maj9', M9:'maj9', add2:'add9', 'm(add9)':'madd9',
+  };
+  it('gives each alias the same notes as its standard spelling', () => {
+    for (const [alias, standard] of Object.entries(aliases)) {
+      const a=resolveDiagram('G'+alias,'low-g',[]), b=resolveDiagram('G'+standard,'low-g',[]);
+      expect(a.status === 'known' && b.status === 'known', alias).toBe(true);
+      if (a.status === 'known' && b.status === 'known') expect(new Set(a.pitches.map(p=>p%12)), alias).toEqual(new Set(b.pitches.map(p=>p%12)));
+    }
+  });
+  it('rejects chords with more notes than strings without searching', () => {
+    const started=performance.now();
+    for (let i=0;i<20;i++) expect(resolveDiagram('Am7/D','high-g',[])).toEqual({status:'unknown',reason:'No validated voicing is available'});
+    expect(performance.now()-started).toBeLessThan(20);
+  });
+  it('finds no-chord markers in grids and in every spelling', () => {
+    expect(diagramChords(parseSource('[NC]a [N.C]b [x]c [n.c.]d\n{start_of_grid}\n| G . X . | NC . C . |\n{end_of_grid}\n'))).toEqual(['G','C']);
+  });
+});
