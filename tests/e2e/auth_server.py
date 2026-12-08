@@ -42,6 +42,10 @@ player_song = app.state.store.create_arrangement(
     None,
 )
 Path("/private/tmp/songbook-auth-e2e-player-id").write_text(player_song.id)
+video_song = app.state.store.create_arrangement(
+    None, "{title: Video Test}\n[C]Play along\n", [], None
+)
+Path("/private/tmp/songbook-auth-e2e-video-id").write_text(video_song.id)
 for index in range(5):
     layout_song = app.state.store.create_arrangement(
         None,

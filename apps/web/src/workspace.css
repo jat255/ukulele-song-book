@@ -39,6 +39,7 @@ body:has(.workspace) {margin:0;background:#f6f5ef}
 .editor-preview h3 {margin-top:0}
 .editor-preview .tab {max-width:100%;overflow-x:auto}
 .arrangement-editor #source-editor {min-height:60vh;font-family:monospace;font-size:.9rem;tab-size:2;margin-bottom:1rem}
+.arrangement-editor #youtube-link {width:min(100%,26rem);box-sizing:border-box;margin-right:.4rem}
 .workspace section > ol {padding-left:1.5rem}
 .workspace section > ol > li {padding:1rem;margin:.65rem 0;background:#fffdf9;border:1px solid #d8dfd6;border-radius:8px}
 .workspace li button {margin:.2rem}

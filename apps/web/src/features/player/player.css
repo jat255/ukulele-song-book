@@ -105,5 +105,27 @@ body {margin:0}
 .chord-only {display:flex;flex-wrap:wrap;gap:.15em .55em;margin:.12em 0}
 .repeat-cue {color:#294d76;font:italic 600 .8em/1.35 system-ui,sans-serif;margin:.35em 0}
 .player-header .player-view-toggle {padding:.3rem .65rem;background:#2c5449;border-color:#75958a;color:#fffaf0;font-size:.85rem}
-.player-header .player-view-toggle[aria-pressed="true"] {background:#f4e7cd;color:#4e3513;border-color:#f4e7cd}
+.player-header .player-view-toggle:hover {background:#406c5f}
+.player-header .player-view-toggle[aria-pressed="true"],.player-header .player-view-toggle[aria-expanded="true"] {background:#f4e7cd;color:#4e3513;border-color:#f4e7cd}
 .lead-sheet-status {margin:0 0 .7rem;padding:.45rem .65rem;border-left:3px solid #ae7c33;background:#f4e7cd;color:#674718;font-size:.82rem}
+#play-along {background:#f0f2e9;border-bottom:1px solid var(--line)}
+/* On wider screens the video stays in view while the chart scrolls underneath it. */
+@media (min-width:700px) and (min-height:600px) {#play-along {position:sticky;top:0;z-index:5}}
+.play-along {padding:.65rem 1rem;display:flex;flex-direction:column;gap:.5rem;font-size:.88rem}
+.play-along p {margin:0}
+.play-along-video {display:flex;flex-wrap:wrap;gap:.75rem 1rem;align-items:flex-start}
+.play-along-frame {flex:0 1 420px;min-width:240px;aspect-ratio:16/9;background:#1b2621}
+.play-along-frame iframe {display:block;width:100%;height:100%;border:0}
+.play-along-controls {display:flex;flex-direction:column;gap:.45rem;min-width:0}
+.play-along-row {display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}
+.play-along-row > span:first-child {min-width:3.2rem;font-weight:650;color:#536455}
+.play-along .play-along-row button {padding:.3rem .6rem}
+.play-along button[aria-pressed="true"] {background:#285b48;color:#fff;border-color:#285b48}
+.play-along-link {display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+.play-along-link label {font-weight:650;color:#536455}
+.play-along-link input {flex:1 1 16rem;max-width:32rem}
+@media (max-width:699px) {
+ .play-along {padding:.5rem .65rem}
+ .play-along-frame {flex-basis:100%;min-width:0}
+ .play-along-row > span:first-child {min-width:0}
+}

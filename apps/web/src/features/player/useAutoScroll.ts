@@ -21,7 +21,7 @@ export function useAutoScroll(speed:number) {
     frame=requestAnimationFrame(step);
     const manual=(event:Event) => {
       const target=event.target as Element|null;
-      if (target?.closest?.('#player-tools, .player-tools-toggle')) return;
+      if (target?.closest?.('#player-tools, .player-tools-toggle, #play-along')) return;
       pause();
     };
     const visibility=() => {if (document.hidden) pause();};
