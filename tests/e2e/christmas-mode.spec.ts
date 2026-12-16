@@ -1,6 +1,6 @@
 import {test, expect} from '@playwright/test';
 
-test('Christmas songs stay out of the library until Christmas mode is on, and selected songs move in bulk', async ({page}) => {
+test('Christmas songs stay out of the library until Christmas mode is on, and selected songs are tagged in bulk', async ({page}) => {
   const songs=[
     {id:'1',song_id:'1',revision:'a',metadata_revision:0,source_only:false,title:'Blue Moon',artist:'Elvis',favorite:false,tags:['Jazz'],notes:''},
     {id:'2',song_id:'2',revision:'a',metadata_revision:0,source_only:false,title:'Silent Night',artist:'Traditional',favorite:false,tags:['Christmas'],notes:''},
@@ -21,12 +21,17 @@ test('Christmas songs stay out of the library until Christmas mode is on, and se
   const titles=page.locator('.library-table tbody th a');
   await expect(titles).toHaveText(['Blue Moon','Deck the Halls','Jingle Bells']);
 
+  const table=page.getByRole('table',{name:'Song library'});
+  const before=(await table.boundingBox())!.y;
   await page.getByLabel('Select Jingle Bells').check();
+  expect((await table.boundingBox())!.y).toBe(before);
   await page.getByLabel('Select Deck the Halls').check();
-  await page.getByRole('button',{name:'Move to Christmas songs'}).click();
-  await expect(page.getByRole('status')).toHaveText('2 songs moved to Christmas songs.');
+  await expect(page.getByText('2 selected')).toBeVisible();
+  await page.locator('#bulk-tag').fill('Christmas');
+  await page.getByRole('button',{name:'Apply tag'}).click();
+  await expect(page.getByRole('status')).toHaveText('Tagged 2 songs “Christmas”. They are now in Christmas songs.');
   await expect(titles).toHaveText(['Blue Moon']);
-  expect(patches.find(item=>item.id==='3')?.body).toEqual({revision:0,favorite:true,tags:['christmas'],notes:'Fast'});
+  expect(patches.find(item=>item.id==='3')?.body).toEqual({revision:0,favorite:true,tags:['Christmas'],notes:'Fast'});
 
   const toggle=page.getByRole('button',{name:'Christmas songs',exact:true});
   await expect(toggle).toHaveAttribute('aria-pressed','false');
@@ -38,8 +43,9 @@ test('Christmas songs stay out of the library until Christmas mode is on, and se
   await page.reload();
   await expect(titles).toHaveText(['Deck the Halls','Jingle Bells','Silent Night']);
   await page.getByLabel('Select Silent Night').check();
-  await page.getByRole('button',{name:'Remove from Christmas songs'}).click();
-  await expect(page.getByRole('status')).toHaveText('1 song removed from Christmas songs.');
+  await page.locator('#bulk-tag').fill('christmas');
+  await page.getByRole('button',{name:'Remove tag'}).click();
+  await expect(page.getByRole('status')).toHaveText('Removed “christmas” from 1 song. They are back in the library.');
   expect(patches.at(-1)?.body.tags).toEqual([]);
   await expect(titles).toHaveText(['Deck the Halls','Jingle Bells']);
 
@@ -61,4 +67,18 @@ test('selecting all shown songs respects the search', async ({page}) => {
   await expect(page.locator('.library-table tbody th a')).toHaveText(['Winter Wonderland']);
   await page.getByLabel('Select all shown songs').check();
   await expect(page.getByText('1 selected')).toBeVisible();
+});
+
+test('applying an ordinary tag keeps songs in the library and leaves other tags alone', async ({page}) => {
+  const songs=[{id:'1',song_id:'1',revision:'a',metadata_revision:3,source_only:false,title:'Blue Moon',artist:'Elvis',favorite:false,tags:['Jazz'],notes:''}];
+  let body:any;
+  await page.route('**/api/library?*', route => route.fulfill({json:songs}));
+  await page.route('**/api/arrangements/*/metadata', route => {body=route.request().postDataJSON();return route.fulfill({json:{...body,revision:body.revision+1}});});
+  await page.goto('/');
+  await page.getByLabel('Select Blue Moon').check();
+  await page.locator('#bulk-tag').fill('1950s');
+  await page.getByRole('button',{name:'Apply tag'}).click();
+  await expect(page.getByRole('status')).toHaveText('Tagged 1 song “1950s”.');
+  expect(body).toEqual({revision:3,favorite:false,tags:['Jazz','1950s'],notes:''});
+  await expect(page.getByRole('row').filter({hasText:'Blue Moon'})).toContainText('Jazz, 1950s');
 });

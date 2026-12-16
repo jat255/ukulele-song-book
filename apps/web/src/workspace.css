@@ -374,5 +374,10 @@ body:has(.workspace) {margin:0;background:#f6f5ef}
 .library-actions .christmas-toggle {display:inline-flex;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;padding:0;border:1px solid #bfcebf;border-radius:.45rem;background:#fffdf8;color:#214f40;cursor:pointer}
 .library-actions .christmas-toggle:hover {background:#e6ede2}
 .library-actions .christmas-toggle[aria-pressed="true"] {background:#214f40;border-color:#214f40;color:white}
-.library-bulk-actions {display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;margin:.75rem 0;font-size:.875rem;color:#354f40}
-.library-tag-status {margin:.5rem 0;font-size:.875rem;color:#354f40}
+.library-bulk-bar {position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:20;width:max-content;max-width:calc(100vw - 2rem);box-sizing:border-box;padding:.6rem .8rem;border:1px solid #bfcebf;border-radius:.6rem;background:#fffdf8;box-shadow:0 4px 16px rgb(24 60 50 / .18);font-size:.875rem;color:#354f40}
+.library-bulk-bar:not(.library-bulk-bar--open) {width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);box-shadow:none}
+.library-bulk-bar p {margin:0}
+.library-bulk-bar p:empty {display:none}
+.library-bulk-bar form {display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .6rem}
+.library-bulk-bar input {width:10rem;min-width:0}
+.library:has(.library-bulk-bar--open) {padding-bottom:5rem}
