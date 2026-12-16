@@ -10,6 +10,28 @@ import {parseSource} from '../../../../../packages/music/src/parser';
 type Entry = {cachedOnly?:boolean;source_only:boolean; id:string; song_id:string; revision:string; metadata_revision:number; title:string; artist:string; favorite:boolean; tags:string[]; notes:string};
 type BulkDownload = {total:number;pending?:number;processed:number;failed:number};
 
+const christmasTag='christmas';
+const christmasModeKey='songbook-christmas-mode';
+const christmasSongsKey='songbook-christmas-songs';
+const isChristmasTag=(tag:string)=>tag.trim().toLocaleLowerCase()===christmasTag;
+
+function readStored<T>(key:string,fallback:T,valid:(value:unknown)=>value is T):T {
+  try {
+    const value:unknown=JSON.parse(localStorage.getItem(key) ?? 'null');
+    return valid(value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function writeStored(key:string,value:unknown) {
+  try {localStorage.setItem(key,JSON.stringify(value));} catch { /* The page works without remembered preferences. */ }
+}
+const isStringArray=(value:unknown):value is string[]=>Array.isArray(value) && value.every(item=>typeof item==='string');
+
+function ChristmasTreeIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2 7.5 8.5h2.6L6 14h3.2L5 20h6v2h2v-2h6l-4.2-6H18l-4.1-5.5h2.6z"/></svg>;
+}
+
 async function downloadArrangement(id:string,includeOriginals:boolean,getShell=prepareShell) {
   const response=await fetch(`/api/downloads/arrangements/${encodeURIComponent(id)}`);
   if (!response.ok) throw new Error('Download unavailable');
@@ -31,6 +53,13 @@ export function Library({csrf}: {csrf:string}) {
   const [error,setError] = useState('');
   const [tag,setTag] = useState('');
   const [tagFilter,setTagFilter] = useState('');
+  const [christmasMode,setChristmasMode]=useState(()=>readStored(christmasModeKey,false,(value):value is boolean=>typeof value==='boolean'));
+  // Offline copies have no tags, so remember which songs are Christmas songs from the last online listing.
+  const [christmasIds,setChristmasIds]=useState(()=>new Set(readStored(christmasSongsKey,[] as string[],isStringArray)));
+  const [selected,setSelected]=useState<Set<string>>(()=>new Set());
+  const [tagging,setTagging]=useState(false);
+  const [tagStatus,setTagStatus]=useState('');
+  const selectAll=useRef<HTMLInputElement>(null);
   const [downloads,setDownloads]=useState<Record<string,string>>({});
   const [downloadErrors,setDownloadErrors]=useState<Record<string,string>>({});
   const [direct,setDirect]=useState<Record<string,boolean>>({});
@@ -130,10 +159,53 @@ export function Library({csrf}: {csrf:string}) {
       const online=await response.json() as Entry[];
       if (controller.signal.aborted) return;
       setEntries(online);
+      rememberChristmas(online);
       setError('');
     }).catch(e => {if (e.name !== 'AbortError' && !controller.signal.aborted) setError('Could not load library.');});
     return () => controller.abort();
   }, [query,favorites,tag,tagFilter,recent,csrf]);
+
+  function rememberChristmas(items:Entry[]) {
+    setChristmasIds(previous=>{
+      const next=new Set(previous);
+      for (const item of items) {
+        if (item.tags.some(isChristmasTag)) next.add(item.id); else next.delete(item.id);
+      }
+      writeStored(christmasSongsKey,[...next]);
+      return next;
+    });
+  }
+  function toggleChristmasMode() {
+    const next=!christmasMode;
+    setChristmasMode(next);
+    setSelected(new Set());
+    setTagStatus('');
+    writeStored(christmasModeKey,next);
+  }
+  async function setChristmasTag(targets:Entry[],add:boolean) {
+    setTagging(true);
+    setTagStatus('');
+    const updated:Entry[]=[];
+    let failed=0;
+    for (const entry of targets) {
+      const tags=add ? [...entry.tags.filter(item=>!isChristmasTag(item)),christmasTag] : entry.tags.filter(item=>!isChristmasTag(item));
+      try {
+        const response=await fetch(`/api/arrangements/${encodeURIComponent(entry.id)}/metadata`,{method:'PATCH',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({revision:entry.metadata_revision,favorite:entry.favorite,tags,notes:entry.notes})});
+        if (!response.ok) throw new Error();
+        const metadata=await response.json() as {revision:number;tags:string[]};
+        updated.push({...entry,tags:metadata.tags,metadata_revision:metadata.revision});
+      } catch {
+        failed++;
+      }
+    }
+    const byId=new Map(updated.map(entry=>[entry.id,entry]));
+    setEntries(items=>items.map(item=>byId.get(item.id) ?? item));
+    rememberChristmas(updated);
+    setSelected(new Set());
+    setTagging(false);
+    const moved=`${updated.length} ${updated.length===1?'song':'songs'} ${add?'moved to':'removed from'} Christmas songs.`;
+    setTagStatus(failed ? `${moved} ${failed} could not be changed. Refresh the library and try again.` : moved);
+  }
 
   const cachedIds=useMemo(()=>new Set(cachedEntries.map(entry=>entry.id)),[cachedEntries]);
   const entries=useMemo(()=>{
@@ -182,15 +254,20 @@ export function Library({csrf}: {csrf:string}) {
     setEntries(items => items.map(item => item.id === entry.id ? {...item,favorite:metadata.favorite,metadata_revision:metadata.revision}:item));
   }
   const compare=(a:string,b:string)=>a.replace(/[()]/g,'').localeCompare(b.replace(/[()]/g,''),undefined,{sensitivity:'base'});
-  const visibleEntries=entries.filter(entry=>!artistFilter || entry.artist.toLocaleLowerCase()===artistFilter.toLocaleLowerCase());
+  const isChristmas=(entry:Entry)=>entry.cachedOnly ? christmasIds.has(entry.id) : entry.tags.some(isChristmasTag);
+  const visibleEntries=entries.filter(entry=>isChristmas(entry)===christmasMode && (!artistFilter || entry.artist.toLocaleLowerCase()===artistFilter.toLocaleLowerCase()));
+  const selectable=!!csrf ? visibleEntries.filter(entry=>!entry.source_only && !entry.cachedOnly) : [];
+  const chosen=selectable.filter(entry=>selected.has(entry.id));
+  useEffect(()=>{if(selectAll.current)selectAll.current.indeterminate=chosen.length>0 && chosen.length<selectable.length;});
+  function toggleSelected(id:string,checked:boolean){setSelected(old=>{const next=new Set(old);if(checked)next.add(id);else next.delete(id);return next;});}
   if(sort!=='recent') {const [field,direction]=sort.split('-') as ['title'|'artist',string];visibleEntries.sort((a,b)=>(direction==='desc'?-1:1)*compare(a[field],b[field]) || compare(a.title,b.title) || a.id.localeCompare(b.id));}
   function sortBy(field:'title'|'artist'){setSort(current=>current===`${field}-asc`?`${field}-desc`:`${field}-asc`);}
-  return <section className="library"><div className="library-heading"><h2>Library</h2><div className="library-actions"><a href="/imports">Import music</a> {csrf && <><ExportButtons csrf={csrf} /><button type="button" disabled={bulkBusy || Object.values(downloads).includes('Downloading')} onClick={()=>void downloadAll()}>Download all for offline</button></>}</div></div>
+  return <section className="library"><div className="library-heading"><h2>{christmasMode?'Christmas songs':'Library'}</h2><div className="library-actions"><button type="button" className="christmas-toggle" aria-pressed={christmasMode} aria-label="Christmas songs" title={christmasMode?'Show the regular library':'Show Christmas songs'} onClick={toggleChristmasMode}><ChristmasTreeIcon/></button><a href="/imports">Import music</a> {csrf && <><ExportButtons csrf={csrf} /><button type="button" disabled={bulkBusy || Object.values(downloads).includes('Downloading')} onClick={()=>void downloadAll()}>Download all for offline</button></>}</div></div>
     {(bulkBusy || bulkProgress || bulkError) && <div className="library-download-progress">
       <span role="status">{bulkError || (bulkBusy
         ? bulkProgress?.pending ? `Downloading songs… ${bulkProgress.processed} of ${bulkProgress.pending} processed` : bulkProgress ? 'Verifying saved songs…' : 'Preparing library downloads…'
         : bulkProgress?.total ? `${bulkProgress.total-bulkProgress.failed} of ${bulkProgress.total} songs available offline.${bulkProgress.failed ? ` ${bulkProgress.failed} failed. Click Download all for offline to retry.` : ''}` : 'No songs to download.')}</span>
       {bulkBusy && <progress aria-label="Library download progress" max={bulkProgress?.pending || 1} value={bulkProgress?.pending ? bulkProgress.processed : undefined}/>}
     </div>}
-    <div className="library-filters"><div><label htmlFor="search">Search</label><div className="library-search-field">{artistFilter && <span className="library-artist-chip"><span>Artist: {artistFilter}</span><button type="button" onClick={()=>setArtistFilter('')} aria-label="Clear artist filter">×</button></span>}<input id="search" type="search" placeholder="Find music…" value={query} onChange={event => setQuery(event.target.value)} /></div></div><div><label htmlFor="tag">Tag</label><div className="library-search-field library-tag-field">{tagFilter && <span className="library-artist-chip"><span>{tagFilter}</span><button type="button" onClick={()=>setTagFilter('')} aria-label="Clear tag filter">×</button></span>}<input id="tag" value={tag} onChange={event => setTag(event.target.value)} /></div></div><label><input type="checkbox" checked={favorites} onChange={event => setFavorites(event.target.checked)} />Favorites only</label><label><input type="checkbox" checked={recent} onChange={event => {setRecent(event.target.checked);setSort(event.target.checked?'recent':'title-asc');}} />Recently played</label><div className="library-mobile-sort"><label htmlFor="library-sort">Sort library</label><select id="library-sort" value={sort} onChange={event=>setSort(event.target.value)}><option value="title-asc">Song A–Z</option><option value="title-desc">Song Z–A</option><option value="artist-asc">Artist A–Z</option><option value="artist-desc">Artist Z–A</option>{recent && <option value="recent">Recently played</option>}</select></div></div>{(error || !csrf) && <p role="alert">{error || 'Offline: showing verified downloaded songs.'}</p>}<div className="library-table-scroll" role="region" aria-label="Song library table" tabIndex={0}><table className="library-table" aria-label="Song library"><thead><tr><th scope="col" className="favorite-column">Favorite</th><th scope="col" aria-label="Song" aria-sort={sort.startsWith('title-')?(sort.endsWith('asc')?'ascending':'descending'):undefined}><button className="library-sort-button" aria-label="Sort by Song" onClick={()=>sortBy('title')}>Song {sort.startsWith('title-') && <span aria-hidden="true">{sort.endsWith('asc')?'▲':'▼'}</span>}</button></th><th scope="col" aria-label="Artist" aria-sort={sort.startsWith('artist-')?(sort.endsWith('asc')?'ascending':'descending'):undefined}><button className="library-sort-button" aria-label="Sort by Artist" onClick={()=>sortBy('artist')}>Artist {sort.startsWith('artist-') && <span aria-hidden="true">{sort.endsWith('asc')?'▲':'▼'}</span>}</button></th><th scope="col">Tags</th><th scope="col" className="actions-column">Actions</th></tr></thead><tbody>{visibleEntries.map(entry => <tr key={entry.id}><td className="favorite-column">{!entry.source_only && !entry.cachedOnly && !!csrf ? <button onClick={() => void favorite(entry)} aria-pressed={entry.favorite} aria-label={`${entry.favorite ? 'Remove favorite' : 'Favorite'} ${entry.title}`}>{entry.favorite ? '★' : '☆'}</button> : <span aria-label="Favorite unavailable">—</span>}</td><th scope="row"><a href={entry.source_only ? `/api/sources/${encodeURIComponent(entry.id)}/original` : `/player?id=${encodeURIComponent(entry.id)}${entry.cachedOnly ? '&cached=1' : ''}`}>{entry.title}</a>{entry.source_only && <span className="source-only-label">Original PDF</span>}</th><td>{entry.artist ? <button className="library-artist-button" aria-label={`Filter by ${entry.artist}`} onClick={()=>setArtistFilter(entry.artist)}>{entry.artist}</button> : '—'}</td><td>{entry.tags.length ? entry.tags.map((item,index)=><React.Fragment key={item}>{index>0 && ', '}<button className="library-artist-button" aria-label={`Filter by tag ${item}`} onClick={()=>setTagFilter(item)}>{item}</button></React.Fragment>) : '—'}</td><td><div className="library-row-actions">{!entry.source_only && !entry.cachedOnly && !!csrf && <ExportButtons csrf={csrf} id={entry.id} />}{(!entry.source_only || (!!csrf && !entry.cachedOnly)) && <ActionPopover label="More" className="offline-actions">{!entry.source_only && <><strong>Offline copy</strong>{downloads[entry.id] && <span>{downloads[entry.id]}</span>}{downloadErrors[entry.id] && <span role="alert">{downloadErrors[entry.id]}</span>}{syncStates[entry.id] && syncStates[entry.id]!=='current' && <span>{syncStates[entry.id]==='outdated'?'Outdated':syncStates[entry.id]==='deleted'?'Deleted':'Unavailable'}</span>}{syncUnavailable[entry.id] && <span>Sync unavailable</span>}{!!csrf && <><label><input type="checkbox" checked={!!originals[entry.id]} onChange={event=>setOriginals(old=>({...old,[entry.id]:event.target.checked}))}/>Include original PDF</label><button disabled={bulkBusy || downloads[entry.id]==='Downloading'} onClick={()=>void download(entry.id)}>{syncStates[entry.id]==='outdated' && direct[entry.id] ? 'Refresh download' : 'Download for offline'}</button>{direct[entry.id] && <button disabled={bulkBusy} onClick={()=>void removeOffline(entry.id)}>Remove download</button>}</>}{downloads[entry.id]==='Downloaded' && <a href={`/player?id=${encodeURIComponent(entry.id)}&cached=1`}>Play cached copy</a>}{!navigator.locks && <small>Shared download files may remain until you remove private downloads when signing out.</small>}</>}{!!csrf && !entry.cachedOnly && <button className="library-delete" onClick={()=>void deleteEntry(entry)}>Delete from library</button>}</ActionPopover>}</div></td></tr>)}</tbody></table>{!visibleEntries.length && <p className="library-empty">No matching songs.</p>}</div></section>;
+    <div className="library-filters"><div><label htmlFor="search">Search</label><div className="library-search-field">{artistFilter && <span className="library-artist-chip"><span>Artist: {artistFilter}</span><button type="button" onClick={()=>setArtistFilter('')} aria-label="Clear artist filter">×</button></span>}<input id="search" type="search" placeholder="Find music…" value={query} onChange={event => setQuery(event.target.value)} /></div></div><div><label htmlFor="tag">Tag</label><div className="library-search-field library-tag-field">{tagFilter && <span className="library-artist-chip"><span>{tagFilter}</span><button type="button" onClick={()=>setTagFilter('')} aria-label="Clear tag filter">×</button></span>}<input id="tag" value={tag} onChange={event => setTag(event.target.value)} /></div></div><label><input type="checkbox" checked={favorites} onChange={event => setFavorites(event.target.checked)} />Favorites only</label><label><input type="checkbox" checked={recent} onChange={event => {setRecent(event.target.checked);setSort(event.target.checked?'recent':'title-asc');}} />Recently played</label><div className="library-mobile-sort"><label htmlFor="library-sort">Sort library</label><select id="library-sort" value={sort} onChange={event=>setSort(event.target.value)}><option value="title-asc">Song A–Z</option><option value="title-desc">Song Z–A</option><option value="artist-asc">Artist A–Z</option><option value="artist-desc">Artist Z–A</option>{recent && <option value="recent">Recently played</option>}</select></div></div>{chosen.length>0 && <div className="library-bulk-actions"><span>{chosen.length} selected</span><button type="button" disabled={tagging} onClick={()=>void setChristmasTag(chosen,!christmasMode)}>{christmasMode?'Remove from Christmas songs':'Move to Christmas songs'}</button><button type="button" disabled={tagging} onClick={()=>setSelected(new Set())}>Clear selection</button></div>}{tagStatus && <p className="library-tag-status" role="status">{tagStatus}</p>}{(error || !csrf) && <p role="alert">{error || 'Offline: showing verified downloaded songs.'}</p>}<div className="library-table-scroll" role="region" aria-label="Song library table" tabIndex={0}><table className="library-table" aria-label="Song library"><thead><tr>{!!csrf && <th scope="col" className="select-column"><input ref={selectAll} type="checkbox" aria-label="Select all shown songs" disabled={!selectable.length} checked={selectable.length>0 && chosen.length===selectable.length} onChange={event=>setSelected(event.target.checked?new Set(selectable.map(entry=>entry.id)):new Set())}/></th>}<th scope="col" className="favorite-column">Favorite</th><th scope="col" aria-label="Song" aria-sort={sort.startsWith('title-')?(sort.endsWith('asc')?'ascending':'descending'):undefined}><button className="library-sort-button" aria-label="Sort by Song" onClick={()=>sortBy('title')}>Song {sort.startsWith('title-') && <span aria-hidden="true">{sort.endsWith('asc')?'▲':'▼'}</span>}</button></th><th scope="col" aria-label="Artist" aria-sort={sort.startsWith('artist-')?(sort.endsWith('asc')?'ascending':'descending'):undefined}><button className="library-sort-button" aria-label="Sort by Artist" onClick={()=>sortBy('artist')}>Artist {sort.startsWith('artist-') && <span aria-hidden="true">{sort.endsWith('asc')?'▲':'▼'}</span>}</button></th><th scope="col">Tags</th><th scope="col" className="actions-column">Actions</th></tr></thead><tbody>{visibleEntries.map(entry => <tr key={entry.id}>{!!csrf && <td className="select-column">{!entry.source_only && !entry.cachedOnly && <input type="checkbox" aria-label={`Select ${entry.title}`} checked={selected.has(entry.id)} onChange={event=>toggleSelected(entry.id,event.target.checked)}/>}</td>}<td className="favorite-column">{!entry.source_only && !entry.cachedOnly && !!csrf ? <button onClick={() => void favorite(entry)} aria-pressed={entry.favorite} aria-label={`${entry.favorite ? 'Remove favorite' : 'Favorite'} ${entry.title}`}>{entry.favorite ? '★' : '☆'}</button> : <span aria-label="Favorite unavailable">—</span>}</td><th scope="row"><a href={entry.source_only ? `/api/sources/${encodeURIComponent(entry.id)}/original` : `/player?id=${encodeURIComponent(entry.id)}${entry.cachedOnly ? '&cached=1' : ''}`}>{entry.title}</a>{entry.source_only && <span className="source-only-label">Original PDF</span>}</th><td className="artist-cell">{entry.artist ? <button className="library-artist-button" aria-label={`Filter by ${entry.artist}`} onClick={()=>setArtistFilter(entry.artist)}>{entry.artist}</button> : '—'}</td><td className="tags-cell">{entry.tags.length ? entry.tags.map((item,index)=><React.Fragment key={item}>{index>0 && ', '}<button className="library-artist-button" aria-label={`Filter by tag ${item}`} onClick={()=>setTagFilter(item)}>{item}</button></React.Fragment>) : '—'}</td><td><div className="library-row-actions">{!entry.source_only && !entry.cachedOnly && !!csrf && <ExportButtons csrf={csrf} id={entry.id} />}{(!entry.source_only || (!!csrf && !entry.cachedOnly)) && <ActionPopover label="More" className="offline-actions">{!entry.source_only && <><strong>Offline copy</strong>{downloads[entry.id] && <span>{downloads[entry.id]}</span>}{downloadErrors[entry.id] && <span role="alert">{downloadErrors[entry.id]}</span>}{syncStates[entry.id] && syncStates[entry.id]!=='current' && <span>{syncStates[entry.id]==='outdated'?'Outdated':syncStates[entry.id]==='deleted'?'Deleted':'Unavailable'}</span>}{syncUnavailable[entry.id] && <span>Sync unavailable</span>}{!!csrf && <><label><input type="checkbox" checked={!!originals[entry.id]} onChange={event=>setOriginals(old=>({...old,[entry.id]:event.target.checked}))}/>Include original PDF</label><button disabled={bulkBusy || downloads[entry.id]==='Downloading'} onClick={()=>void download(entry.id)}>{syncStates[entry.id]==='outdated' && direct[entry.id] ? 'Refresh download' : 'Download for offline'}</button>{direct[entry.id] && <button disabled={bulkBusy} onClick={()=>void removeOffline(entry.id)}>Remove download</button>}</>}{downloads[entry.id]==='Downloaded' && <a href={`/player?id=${encodeURIComponent(entry.id)}&cached=1`}>Play cached copy</a>}{!navigator.locks && <small>Shared download files may remain until you remove private downloads when signing out.</small>}</>}{!!csrf && !entry.cachedOnly && <button className="library-delete" onClick={()=>void deleteEntry(entry)}>Delete from library</button>}</ActionPopover>}</div></td></tr>)}</tbody></table>{!visibleEntries.length && <p className="library-empty">{christmasMode && !query && !tag && !tagFilter && !artistFilter && !favorites && !recent ? 'No Christmas songs yet. Select songs in the regular library and choose Move to Christmas songs.' : 'No matching songs.'}</p>}</div></section>;
 }
