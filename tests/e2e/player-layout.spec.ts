@@ -6,8 +6,6 @@ for (const [index, viewport] of [{width:1440,height:900}, {width:390,height:844}
     const id = readFileSync(`/private/tmp/songbook-auth-e2e-layout-${index}-id`,'utf8');
     await page.setViewportSize(viewport);
     await page.goto(`/player?id=${id}`);
-    await page.getByLabel('Password').fill('synthetic test password');
-    await page.getByRole('button',{name:'Sign in'}).click();
     await expect(page.getByTestId('song')).toBeVisible();
     await expect(page.getByTestId('song')).toContainText('Player Test');
     await expect(page.getByRole('navigation',{name:'Songbook'})).toHaveCount(0);
@@ -28,8 +26,6 @@ test('keeps requested text size and wide tab accessible on a narrow screen', asy
   const id = readFileSync('/private/tmp/songbook-auth-e2e-layout-3-id','utf8');
   await page.setViewportSize({width:320,height:700});
   await page.goto(`/player?id=${id}`);
-  await page.getByLabel('Password').fill('synthetic test password');
-  await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByRole('button',{name:'Tools'}).click();
   await page.getByLabel(/Text size/).fill('32');
   await page.getByLabel('Columns').selectOption('3');
@@ -46,8 +42,6 @@ test('columns preserve source order and keep section headings with music', async
   const id = readFileSync('/private/tmp/songbook-auth-e2e-layout-4-id','utf8');
   await page.setViewportSize({width:1440,height:900});
   await page.goto(`/player?id=${id}`);
-  await page.getByLabel('Password').fill('synthetic test password');
-  await page.getByRole('button',{name:'Sign in'}).click();
   await expect(page.locator('.music-column')).toHaveCount(3);
   const result = await page.locator('.music-column').evaluateAll(columns => columns.map(column => ({text:column.textContent ?? '', headings:Array.from(column.querySelectorAll('.music-block--heading')).map(heading => Boolean(heading.nextElementSibling))})));
   const lines = result.flatMap(column => Array.from(column.text.matchAll(/Line-(\d\d)/g), match => Number(match[1])));

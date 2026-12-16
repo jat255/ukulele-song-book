@@ -3,8 +3,6 @@ import {readFileSync} from 'node:fs';
 test('review controls, hover shapes and automatic offline save',async({page})=>{
  let id=readFileSync('/private/tmp/songbook-auth-e2e-performance-id','utf8');
  await page.goto('/player?id='+id);
- await page.getByLabel('Password').fill('synthetic test password');
- await page.getByRole('button',{name:'Sign in'}).click();
  await expect(page.getByTestId('song')).toBeVisible();
  id=await page.evaluate(async id=>{const item=await(await fetch('/api/arrangements/'+id)).json();const csrf=(await(await fetch('/api/session')).json()).csrf;return (await(await fetch('/api/songs/'+item.song_id+'/arrangements',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({source:item.source})})).json()).id;},id);
  await page.goto('/player?id='+id);

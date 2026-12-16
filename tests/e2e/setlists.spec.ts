@@ -3,8 +3,6 @@ import {execFileSync} from 'node:child_process';
 
 test('creates, reorders, and plays repeated occurrences', async ({page}) => {
   await page.goto('/setlists');
-  await page.getByLabel('Password').fill('synthetic test password');
-  await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByLabel('Setlist title').fill('Rehearsal');
   await page.getByRole('button',{name:'Create setlist'}).click();
   await page.getByLabel('Choose arrangement').selectOption({label:'Setlist Player Test'});
@@ -30,8 +28,6 @@ test('creates, reorders, and plays repeated occurrences', async ({page}) => {
 
 test('browser print includes repeated songs without interface chrome', async ({page}) => {
   await page.goto('/setlists');
-  await page.getByLabel('Password').fill('synthetic test password');
-  await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByLabel('Setlist title').fill('Print rehearsal');
   await page.getByRole('button',{name:'Create setlist'}).click();
   await page.getByLabel('Choose arrangement').selectOption({label:'Browser Test'});
@@ -57,8 +53,6 @@ test('browser print includes repeated songs without interface chrome', async ({p
 
 test('reorders songs with pointer drag', async ({page}) => {
   await page.goto('/setlists');
-  await page.getByLabel('Password').fill('synthetic test password');
-  await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByLabel('Setlist title').fill('Drag rehearsal');
   await page.getByRole('button',{name:'Create setlist'}).click();
   await page.getByLabel('Choose arrangement').selectOption({label:'Player Test'});

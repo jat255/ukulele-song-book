@@ -5,8 +5,6 @@ test('transposes without changing canonical source and scrolls slowly', async ({
   const id = readFileSync('/private/tmp/songbook-auth-e2e-performance-id','utf8');
   await page.setViewportSize({width:390,height:500});
   await page.goto(`/player?id=${id}`);
-  await page.getByLabel('Password').fill('synthetic test password');
-  await page.getByRole('button',{name:'Sign in'}).click();
   await expect(page.getByTestId('song')).toBeVisible();
   const before = await page.evaluate(async id => (await (await fetch(`/api/arrangements/${id}`)).json()).source, id);
   await page.getByRole('button',{name:'Tools'}).click();
@@ -27,8 +25,6 @@ test('restores saved preferences but never restarts scrolling', async ({page}) =
   const id = readFileSync('/private/tmp/songbook-auth-e2e-performance-id','utf8');
   await page.setViewportSize({width:390,height:500});
   await page.goto(`/player?id=${id}`);
-  await page.getByLabel('Password').fill('synthetic test password');
-  await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByRole('button',{name:'Tools'}).click();
   await page.getByLabel('Transpose semitones').fill('3');
   await page.getByLabel('Scroll speed').fill('7');
@@ -48,8 +44,6 @@ test('shows an unavailable wake lock without blocking controls', async ({page}) 
   await page.addInitScript(() => Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async () => {throw new Error('denied');}}}));
   await page.setViewportSize({width:390,height:500});
   await page.goto(`/player?id=${id}`);
-  await page.getByLabel('Password').fill('synthetic test password');
-  await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByRole('button',{name:'Tools'}).click();
   await page.getByRole('button',{name:'Keep screen awake'}).click();
   await expect(page.getByText('Screen wake lock is unavailable.')).toBeVisible();
@@ -60,8 +54,6 @@ test('saves an explicit transposed variant while retaining original tab', async 
   const id = readFileSync('/private/tmp/songbook-auth-e2e-performance-id','utf8');
   await page.setViewportSize({width:390,height:500});
   await page.goto(`/player?id=${id}`);
-  await page.getByLabel('Password').fill('synthetic test password');
-  await page.getByRole('button',{name:'Sign in'}).click();
   await expect(page.getByTestId('song')).toBeVisible();
   await page.getByRole('button',{name:'Tools'}).click();
   await page.getByLabel('Transpose semitones').fill('2');
@@ -78,12 +70,10 @@ test('keeps adjacent transposed chords distinct at phone width', async ({page}) 
   const id = readFileSync('/private/tmp/songbook-auth-e2e-performance-id','utf8');
   await page.setViewportSize({width:320,height:700});
   await page.goto(`/player?id=${id}`);
-  await page.getByLabel('Password').fill('synthetic test password');
-  await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByRole('button',{name:'Tools'}).click();
   await page.getByLabel('Transpose semitones').fill('1');
   await page.getByRole('button',{name:'Close tools'}).click();
-  const boxes=await page.locator('.lyric-line').nth(1).locator('.chord').evaluateAll(nodes=>nodes.map(node=>{const box=node.getBoundingClientRect();return {left:box.left,right:box.right,top:box.top}}));
+  const boxes=await page.locator('.chord-only').first().locator('.chord').evaluateAll(nodes=>nodes.map(node=>{const box=node.getBoundingClientRect();return {left:box.left,right:box.right,top:box.top}}));
   expect(boxes).toHaveLength(4);
   for(let index=1;index<boxes.length;index++) if (Math.abs(boxes[index].top-boxes[index-1].top)<2) expect(boxes[index].left).toBeGreaterThan(boxes[index-1].right);
 });
@@ -92,8 +82,6 @@ test('manual scrolling and a layout change pause automatic scrolling', async ({p
   const id=readFileSync('/private/tmp/songbook-auth-e2e-performance-id','utf8');
   await page.setViewportSize({width:390,height:500});
   await page.goto(`/player?id=${id}`);
-  await page.getByLabel('Password').fill('synthetic test password');
-  await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByRole('button',{name:'Tools'}).click();
   await page.getByRole('button',{name:'Start scrolling'}).click();
   await page.getByLabel(/Text size/).fill('25');

@@ -28,7 +28,7 @@ test('song destinations, grouped controls, chord toggle and floating actions',as
 
 });
 test('capo value has room for two digits and tuning controls are absent',async({page})=>{
- const id=readFileSync('/private/tmp/songbook-auth-e2e-performance-id','utf8');await page.goto('/player?id='+id);await page.getByLabel('Password').fill('synthetic test password');await page.getByRole('button',{name:'Sign in'}).click();
+ const id=readFileSync('/private/tmp/songbook-auth-e2e-performance-id','utf8');await page.goto('/player?id='+id);
  for(const width of [1440,390,320]){
   await page.setViewportSize({width,height:844});if(width<700)await page.getByRole('button',{name:'Tools',exact:true}).click();
   const capo=page.getByRole('spinbutton',{name:/Capo/});await capo.fill('12');await expect(capo).toHaveValue('12');
@@ -39,9 +39,9 @@ test('capo value has room for two digits and tuning controls are absent',async({
  await page.goto('/settings');await expect(page.getByLabel('Tuning',{exact:false})).toHaveCount(0);
 });
 test('chord hints escape the music frame and remain inside the viewport',async({page})=>{
- await page.goto('/');await page.getByLabel('Password').fill('synthetic test password');await page.getByRole('button',{name:'Sign in'}).click();await expect(page.getByRole('heading',{name:'Library',exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByRole('heading',{name:'Library',exact:true})).toBeVisible();
  const base=readFileSync('/private/tmp/songbook-auth-e2e-performance-id','utf8');const id=await page.evaluate(async base=>{const item=await(await fetch('/api/arrangements/'+base)).json(),session=await(await fetch('/api/session')).json();return(await(await fetch('/api/songs/'+item.song_id+'/arrangements',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:JSON.stringify({source:'{title: Hint regression}\n{key: C}\n[Am/D]Synthetic slash chord\n[C]Last line'})})).json()).id;},base);
- await page.goto('/player?id='+id);const chord=page.locator('.music--play .chord').last();await chord.hover();const hint=page.locator('.chord-popover').filter({visible:true});await expect(hint).toBeVisible();
+ await page.goto('/player?id='+id);await page.getByRole('button',{name:'Show chords'}).click();const chord=page.locator('.music--play .chord').last();await chord.hover();const hint=page.locator('.chord-popover').filter({visible:true});await expect(hint).toBeVisible();
  const box=await hint.boundingBox();expect(await hint.evaluate((el,point)=>el.contains(document.elementFromPoint(point.x,point.y)),{x:box!.x+box!.width/2,y:box!.y+box!.height-8})).toBe(true);
  await expect(page.getByRole('region',{name:'Song chords'}).getByRole('img',{name:/Am\/D, frets/})).toBeVisible();
  await hint.hover();await expect(hint).toBeVisible();await page.screenshot({path:'.local/review/chord-hint-unclipped.png'});

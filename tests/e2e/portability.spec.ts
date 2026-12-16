@@ -2,8 +2,6 @@ import {test, expect} from '@playwright/test';
 
 test('exports the whole library and one standalone arrangement', async ({page}) => {
   await page.goto('/');
-  await page.getByLabel('Password').fill('synthetic test password');
-  await page.getByRole('button', {name:'Sign in'}).click();
   await page.locator('.export-actions > button').first().click();
   await page.getByRole('button', {name:'Export library'}).click();
   await expect(page.getByRole('link', {name:'Download library export'})).toBeVisible();
